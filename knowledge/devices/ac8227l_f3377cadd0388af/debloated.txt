@@ -1,0 +1,14 @@
+com.adobe.reader
+com.tencent.ibg.joox
+com.whatsapp.w4b
+com.mediatek.mtklogger
+com.mediatek.mtklogger.proxy
+com.jan.autotest
+com.jancar.monster
+com.tima.carnet.vt
+com.jancar.manual
+com.jancar.ota
+com.android.wallpaper.livepicker
+com.android.wallpaperbackup
+com.mediatek.calendarimporter
+com.android.smspush

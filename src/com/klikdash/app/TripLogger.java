@@ -8,7 +8,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
@@ -163,7 +162,7 @@ public final class TripLogger {
                 byte[] buf = new byte[4096];
                 int n;
                 while ((n = fis.read(buf)) > 0) bos.write(buf, 0, n);
-                return new JSONArray(new String(bos.toByteArray(), StandardCharsets.UTF_8));
+                return new JSONArray(new String(bos.toByteArray(), Compat.UTF8));
             } catch (Throwable ignored) {}
         }
         return new JSONArray();
@@ -171,7 +170,7 @@ public final class TripLogger {
 
     private static void writeArray(File f, JSONArray arr) {
         try (FileOutputStream fos = new FileOutputStream(f)) {
-            fos.write(arr.toString().getBytes(StandardCharsets.UTF_8));
+            fos.write(arr.toString().getBytes(Compat.UTF8));
         } catch (Throwable ignored) {}
     }
 }

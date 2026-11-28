@@ -20,7 +20,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
@@ -47,8 +46,8 @@ final class AiVoice {
     void hush() {
         if (focus != null) return;
         focus = new Compat.Focus(ctx, android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE,
-                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(), null);
+                Compat.L ? new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build() : null, null);
         focus.request();
     }
 
@@ -101,7 +100,7 @@ final class AiVoice {
         JSONObject body = new JSONObject().put("text", text).put("model_id", model);
         if (model.contains("flash") || model.contains("turbo")) body.put("language_code", "id");
         try {
-            try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(Compat.UTF8)); }
             int code = c.getResponseCode();
             if (code >= 400) throw new IOException(AiClient.errorMessage(code, AiClient.read(c.getErrorStream())));
             File f = new File(ctx.getCacheDir(), "ai-say.mp3");
@@ -119,15 +118,16 @@ final class AiVoice {
         try {
             player = new MediaPlayer();
             // Jalur & volume yang sama dengan murattal (USAGE_MEDIA), supaya satu tombol volume mengatur keduanya.
-            player.setAudioAttributes(new AudioAttributes.Builder()
+            if (Compat.L) player.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            else player.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC);
             player.setDataSource(f.getPath());
             player.setOnCompletionListener(mp -> { stop(); post(done); });
             player.setOnErrorListener((mp, w, x) -> { stop(); post(done); return true; });
             player.prepare();
             // ElevenLabs ±-25 LUFS, murattal ±-17 LUFS: naikkan ±8 dB (penguat Android sudah membatasi puncak).
-            try {
+            if (android.os.Build.VERSION.SDK_INT >= 19) try {
                 boost = new android.media.audiofx.LoudnessEnhancer(player.getAudioSessionId());
                 boost.setTargetGain(800);
                 boost.setEnabled(true);
@@ -307,12 +307,12 @@ final class AiVoice {
         part(body, b, "language_code", "id");
         part(body, b, "tag_audio_events", "false"); // jangan tulis "(musik)", "(tawa)" sebagai ucapan
         body.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"heard.m4a\"\r\n"
-                + "Content-Type: audio/mp4\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                + "Content-Type: audio/mp4\r\n\r\n").getBytes(Compat.UTF8));
         try (InputStream in = new FileInputStream(audio)) {
             byte[] buf = new byte[16384];
             for (int k; (k = in.read(buf)) > 0; ) body.write(buf, 0, k);
         }
-        body.write(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        body.write(("\r\n--" + b + "--\r\n").getBytes(Compat.UTF8));
         try {
             try (OutputStream o = c.getOutputStream()) { body.writeTo(o); }
             int code = c.getResponseCode();
@@ -327,6 +327,6 @@ final class AiVoice {
 
     static void part(ByteArrayOutputStream out, String b, String name, String value) throws IOException {
         out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n")
-                .getBytes(StandardCharsets.UTF_8));
+                .getBytes(Compat.UTF8));
     }
 }

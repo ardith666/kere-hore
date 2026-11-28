@@ -176,6 +176,17 @@ final class Updater {
     }
 
     static void installWithPrompt(Activity a, File apk, Runnable onFail) {
+        if (!Compat.L) {
+            // PackageInstaller baru ada di Android 5 (API 21); 4.2.2 pakai pemasang sistem lewat Intent.
+            try {
+                a.startActivity(new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(android.net.Uri.fromFile(apk), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) {
+                if (onFail != null) onFail.run();
+            }
+            return;
+        }
         if (!Compat.canRequestPackageInstalls(a)) {
             // Sekali saja: izinkan KlikDash memasang aplikasi, lalu tekan PASANG lagi.
             a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

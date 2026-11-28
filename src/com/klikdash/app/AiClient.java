@@ -11,7 +11,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -172,7 +171,7 @@ final class AiClient {
         for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
         long t0 = android.os.SystemClock.elapsedRealtime();
         try {
-            try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(Compat.UTF8)); }
             int code = c.getResponseCode();
             long head = android.os.SystemClock.elapsedRealtime() - t0;
             String txt = read(code >= 400 ? c.getErrorStream() : c.getInputStream());
@@ -243,6 +242,6 @@ final class AiClient {
             byte[] buf = new byte[16384];
             for (int k; (k = i.read(buf)) > 0; ) out.write(buf, 0, k);
         }
-        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        return new String(out.toByteArray(), Compat.UTF8);
     }
 }

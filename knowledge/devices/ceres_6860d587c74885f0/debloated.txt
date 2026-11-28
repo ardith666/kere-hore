@@ -1,0 +1,14 @@
+com.tencent.ibg.joox
+com.netflix.mediaclient
+com.google.android.apps.youtube.kids
+com.google.android.apps.pdfviewer
+com.softwinner.awlogsettings
+com.android.traceur
+com.nwd.whole.machine
+com.nwd.ivicarModelShop
+com.nwd.guidebookskin
+com.nwd.check.appver
+com.nwd.carkittvservice
+com.nwd.tv
+com.android.wallpaper.livepicker
+com.android.apps.tag

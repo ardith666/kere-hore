@@ -9,8 +9,6 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
-import java.util.function.Consumer;
 
 /**
  * Penyetelan sistem yang hilang tiap reboot (matikan ksmd) dan kembali ke home bila Zlink muncul sendiri.
@@ -29,11 +27,14 @@ final class Tweaks {
 
     private Tweaks() { }
 
+    /** Callback boolean. Interface sendiri (bukan java.util.function.Consumer) agar jalan di Android 4.2.2. */
+    interface Cb { void done(boolean ok); }
+
     /** Sekali jalan di latar; gagal diam-diam (mis. adbd belum siap). */
     static void shellAsync(String cmd) { shellAsync(cmd, null); }
 
     /** Seperti di atas; {@code done} menerima true bila perintah sampai ke ADB (dipanggil di thread latar). */
-    static void shellAsync(String cmd, Consumer<Boolean> done) {
+    static void shellAsync(String cmd, Cb done) {
         new Thread(() -> {
             boolean ok;
             try {
@@ -42,7 +43,7 @@ final class Tweaks {
             } catch (IOException e) {
                 ok = false;
             }
-            if (done != null) done.accept(ok);
+            if (done != null) done.done(ok);
         }, "tweaks-cmd").start();
     }
 
@@ -108,14 +109,14 @@ final class Tweaks {
                     send(out, OKAY, 1, m[1], "");
                 } else if (m[0] == CLSE) {
                     send(out, CLSE, 1, m[1], "");
-                    return new String(output.toByteArray(), StandardCharsets.UTF_8);
+                    return new String(output.toByteArray(), Compat.UTF8);
                 }
             }
         }
     }
 
     private static void send(OutputStream out, int cmd, int arg0, int arg1, String data) throws IOException {
-        byte[] d = data.getBytes(StandardCharsets.UTF_8);
+        byte[] d = data.getBytes(Compat.UTF8);
         int sum = 0;
         for (byte b : d) sum += b & 0xff;
         ByteBuffer h = ByteBuffer.allocate(24 + d.length).order(ByteOrder.LITTLE_ENDIAN);

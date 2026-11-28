@@ -72,7 +72,7 @@ public class SettingsActivity extends Activity {
         fMonoBold = font("mono.ttf", "'wdth' 100, 'wght' 700");
         fSerif = font("serif.ttf", null);
         // Sama dengan HomeActivity: pengaturan launcher di penyimpanan DE (bisa dibaca saat direct boot).
-        prefs = createDeviceProtectedStorageContext().getSharedPreferences("klikdash", MODE_PRIVATE);
+        prefs = Compat.prefs(this, "klikdash");
         build(b != null ? b.getInt(EXTRA_TAB, 0) : getIntent().getIntExtra(EXTRA_TAB, TAB_LAUNCHER));
     }
 
@@ -217,11 +217,11 @@ public class SettingsActivity extends Activity {
           .append(" (").append(android.os.Build.HARDWARE).append(")\n");
         sb.append("Android: ").append(android.os.Build.VERSION.RELEASE)
           .append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\n");
-        sb.append("CPU: ").append(Runtime.getRuntime().availableProcessors()).append(" Cores | ABI: ")
-          .append(android.os.Build.SUPPORTED_ABIS.length > 0 ? android.os.Build.SUPPORTED_ABIS[0] : "-").append("\n");
+        sb          .append("CPU: ").append(Runtime.getRuntime().availableProcessors()).append(" Cores | ABI: ")
+          .append(Compat.abi()).append("\n");
         try {
             android.os.StatFs dev = new android.os.StatFs("/dev");
-            long realRamMb = (dev.getTotalBytes() * 2L) / 1048576L;
+            long realRamMb = (Compat.totalBytes(dev) * 2L) / 1048576L;
             android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
             android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
             am.getMemoryInfo(mi);
@@ -230,8 +230,8 @@ public class SettingsActivity extends Activity {
         } catch (Throwable ignored) {}
         try {
             android.os.StatFs data = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
-            double totGb = data.getTotalBytes() / (1024.0 * 1024.0 * 1024.0);
-            double freeGb = data.getAvailableBytes() / (1024.0 * 1024.0 * 1024.0);
+            double totGb = Compat.totalBytes(data) / (1024.0 * 1024.0 * 1024.0);
+            double freeGb = Compat.availBytes(data) / (1024.0 * 1024.0 * 1024.0);
             sb.append(String.format(java.util.Locale.US, "Storage Asli: %.1f GB (Sisa: %.1f GB)\n", totGb, freeGb));
         } catch (Throwable ignored) {}
         try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader("/sys/class/thermal/thermal_zone0/temp"))) {
@@ -473,7 +473,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout t = column();
         TextView h = text(title, fBold, 24, TEXT);
-        h.setLetterSpacing(0.03f);
+        Compat.spacing(h, 0.03f);
         t.addView(h);
         if (desc != null) {
             TextView d = paragraph(desc);
@@ -511,7 +511,7 @@ public class SettingsActivity extends Activity {
 
     TextView label(String s) {
         TextView t = text(s, fMonoBold, 12, AMBER);
-        t.setLetterSpacing(0.25f);
+        Compat.spacing(t, 0.25f);
         return t;
     }
 
@@ -613,10 +613,10 @@ public class SettingsActivity extends Activity {
             bar.setColor(AMBER);
             n.setTypeface(fBold);
             n.setTextSize(sp(portrait || railDp < 200 ? 20 : 24));
-            n.setLetterSpacing(0.03f);
+            Compat.spacing(n, 0.03f);
             cp.setTypeface(fMono);
             cp.setTextSize(sp(10));
-            cp.setLetterSpacing(0.2f);
+            Compat.spacing(cp, 0.2f);
             setClickable(true);
             setOnClickListener(v -> click.run());
         }

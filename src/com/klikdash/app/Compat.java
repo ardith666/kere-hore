@@ -6,12 +6,17 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.StatFs;
+import android.widget.TextView;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,8 +26,90 @@ import java.util.regex.Pattern;
  */
 final class Compat {
     static final boolean O = Build.VERSION.SDK_INT >= 26;
+    /** Lollipop (API 21): MediaSession, AudioAttributes, TextView/Paint.setLetterSpacing, PackageInstaller. */
+    static final boolean L = Build.VERSION.SDK_INT >= 21;
+    /** Marshmallow (API 23): runtime permission, AndroidKeyStore. */
+    static final boolean M = Build.VERSION.SDK_INT >= 23;
+    /** Nougat (API 24): penyimpanan device-protected. */
+    static final boolean N = Build.VERSION.SDK_INT >= 24;
 
     private Compat() { }
+
+    /** java.nio.charset.StandardCharsets baru ada di API 19; Charset.forName ada sejak API 1. */
+    static final java.nio.charset.Charset UTF8 = java.nio.charset.Charset.forName("UTF-8");
+
+    /**
+     * Headunit Android 4.x sering lapor density tinggi (mis. 240dpi) di layar 1024×600, sehingga area dp jadi
+     * ~682×400 dan seluruh UI tampak kegedean dibanding desain 1280×720 (mdpi). Samakan density ke mdpi (1.0)
+     * khusus API < 21 agar proporsi persis seperti proyek asli; fontScale pengguna dipertahankan.
+     */
+    @SuppressWarnings("deprecation")
+    static void legacyDensity(android.content.res.Resources r) {
+        if (L) return;
+        try {
+            android.util.DisplayMetrics dm = r.getDisplayMetrics();
+            if (dm.density <= 1.0f) return;
+            float fontScale = dm.scaledDensity / dm.density;
+            dm.density = 1f;
+            dm.scaledDensity = Math.max(0.85f, Math.min(fontScale, 1.3f));
+            dm.densityDpi = android.util.DisplayMetrics.DENSITY_MEDIUM;
+        } catch (Throwable ignored) { }
+    }
+
+    // ---------------------------------------------------------------- API 17 (Jelly Bean) kompatibilitas
+
+    /** android:letterSpacing baru ada di Android 5 (API 21); di 4.2.2 diabaikan. */
+    static void spacing(TextView t, float v) { if (L) t.setLetterSpacing(v); }
+    static void spacing(Paint p, float v) { if (L) p.setLetterSpacing(v); }
+
+    /** StatFs.getTotalBytes()/getAvailableBytes() baru ada di API 18. */
+    static long totalBytes(StatFs s) {
+        return Build.VERSION.SDK_INT >= 18 ? s.getTotalBytes() : s.getBlockCount() * (long) s.getBlockSize();
+    }
+    static long availBytes(StatFs s) {
+        return Build.VERSION.SDK_INT >= 18 ? s.getAvailableBytes() : s.getAvailableBlocks() * (long) s.getBlockSize();
+    }
+
+    /** Izin runtime baru dipakai Android 6 (API 23); di bawahnya izin otomatis diberikan saat pasang. */
+    static boolean hasPerm(android.app.Activity a, String p) {
+        return !M || a.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+    }
+    static void askPerms(android.app.Activity a, String[] p, int code) {
+        if (M) a.requestPermissions(p, code);
+    }
+
+    /** Build.SUPPORTED_ABIS baru ada di API 21; 4.2.2 pakai CPU_ABI. */
+    @SuppressWarnings("deprecation")
+    static String abi() {
+        if (L) {
+            try { if (Build.SUPPORTED_ABIS.length > 0) return Build.SUPPORTED_ABIS[0]; } catch (Throwable ignored) { }
+        }
+        return Build.CPU_ABI;
+    }
+
+    /** User terkunci (butuh konfirmasi layar kunci) hanya relevan di Android 7+ (direct boot). */
+    static boolean userLocked(Context c) {
+        if (!N) return false;
+        try {
+            android.os.UserManager um = (android.os.UserManager) c.getSystemService(Context.USER_SERVICE);
+            return um != null && !um.isUserUnlocked();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** SharedPreferences; di Android 7+ disimpan di penyimpanan device-protected agar terbaca sebelum unlock. */
+    static SharedPreferences prefs(Context c, String name) {
+        if (N) {
+            try {
+                Context de = c.createDeviceProtectedStorageContext();
+                if (userLocked(c)) return de.getSharedPreferences(name, Context.MODE_PRIVATE);
+                de.moveSharedPreferencesFrom(c, name);
+                return de.getSharedPreferences(name, Context.MODE_PRIVATE);
+            } catch (Throwable ignored) { }
+        }
+        return c.getSharedPreferences(name, Context.MODE_PRIVATE);
+    }
 
     private static final Pattern AXIS = Pattern.compile("'(\\w{4})'\\s*(\\d+)");
 

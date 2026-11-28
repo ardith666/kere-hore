@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.klikdash.app"
-    android:versionCode="26"
-    android:versionName="2.6">
+    android:versionCode="27"
+    android:versionName="2.7">
 
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
+        android:name=".App"
         android:label="KERE-HORE"
         android:icon="@drawable/ic_launcher"
         android:theme="@style/KlikDash"
@@ -96,6 +97,10 @@
 
         <service
             android:name=".QuranService"
+            android:exported="false" />
+
+        <service
+            android:name=".DzikirService"
             android:exported="false" />
 
         <!-- Izin baca sesi media BT (judul lagu + album art + tombol putar) -->

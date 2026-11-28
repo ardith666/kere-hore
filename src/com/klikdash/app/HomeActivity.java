@@ -366,7 +366,7 @@ public class HomeActivity extends Activity {
         wf.addAction("com.nwd.ACTION_AUTO_SLEEP_WAKE_STATE");
         wf.addAction("com.nwd.android.ACTION_SYSTEM_AUTO_WAKEUP");
         registerReceiver(wakeRx, wf);
-        if (!getSystemService(UserManager.class).isUserUnlocked()) {
+        if (Compat.userLocked(this)) {
             registerReceiver(unlockRx, new IntentFilter(Intent.ACTION_USER_UNLOCKED));
         }
 
@@ -441,11 +441,25 @@ public class HomeActivity extends Activity {
     String hijriText(long now) { return hijriText(now, prefs.getInt("hijriOffset", 0)); }
 
     static String hijriText(long now, int offsetDays) {
-        android.icu.util.IslamicCalendar c = new android.icu.util.IslamicCalendar();
-        c.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
-        c.setTimeInMillis(now + offsetDays * 86_400_000L);
-        return c.get(android.icu.util.Calendar.DAY_OF_MONTH) + " " + HIJRI_MONTHS[c.get(android.icu.util.Calendar.MONTH)]
-                + " " + c.get(android.icu.util.Calendar.YEAR) + " H";
+        long t = now + offsetDays * 86_400_000L;
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            android.icu.util.IslamicCalendar c = new android.icu.util.IslamicCalendar();
+            c.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+            c.setTimeInMillis(t);
+            return c.get(android.icu.util.Calendar.DAY_OF_MONTH) + " " + HIJRI_MONTHS[c.get(android.icu.util.Calendar.MONTH)]
+                    + " " + c.get(android.icu.util.Calendar.YEAR) + " H";
+        }
+        // Android 4.x tak punya ICU: kalender Hijriah sipil (Kuwaiti). Selisih ±1 hari bisa dikoreksi via hjriOffset.
+        long jdn = t / 86_400_000L + 2440588L;
+        long l0 = jdn - 1948440 + 10632;
+        long n = (l0 - 1) / 10631;
+        l0 = l0 - 10631 * n + 354;
+        long j = (10985 - l0) / 5316 * ((50 * l0) / 17719) + (l0 / 5670) * ((43 * l0) / 15238);
+        l0 = l0 - (30 - j) / 15 * ((17719 * j) / 50) - (j / 16) * ((15238 * j) / 43) + 29;
+        long month = 24 * l0 / 709;
+        long day = l0 - 709 * month / 24;
+        long year = 30 * n + j - 30;
+        return day + " " + HIJRI_MONTHS[(int) (month - 1)] + " " + year + " H";
     }
 
     /** Sebelum Ashar = dzikir pagi, sejak Ashar = dzikir petang. */
@@ -506,8 +520,7 @@ public class HomeActivity extends Activity {
             speed.removeCallbacks(speedStale);
             speed.post(speedStale);
         }
-        if (lm == null || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) return;
+        if (lm == null || !Compat.hasPerm(this, android.Manifest.permission.ACCESS_FINE_LOCATION)) return;
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, speedRx);
         } catch (Exception ignored) { }
@@ -620,9 +633,7 @@ public class HomeActivity extends Activity {
 
     /** Prefs di penyimpanan DE; pindahkan sekali dari CE (versi lama) begitu CE sudah terbuka. */
     SharedPreferences openPrefs() {
-        Context de = createDeviceProtectedStorageContext();
-        if (getSystemService(UserManager.class).isUserUnlocked()) de.moveSharedPreferencesFrom(this, "klikdash");
-        return de.getSharedPreferences("klikdash", MODE_PRIVATE);
+        return Compat.prefs(this, "klikdash");
     }
 
     /** Setelah CE terbuka: aplikasi non-directBoot (mis. Maps, Al-Qur'an) baru terlihat oleh PackageManager. */
@@ -791,6 +802,7 @@ public class HomeActivity extends Activity {
     }
 
     void btSessionFind() {
+        if (!Compat.L) return; // MediaSession baru ada di Android 5+; di 4.2.2 pakai keyevent cadangan
         final java.util.List<MediaController> list;
         try {
             MediaSessionManager m = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
@@ -805,14 +817,27 @@ public class HomeActivity extends Activity {
         final MediaController chosen = pick;
         runOnUiThread(() -> {
             btCtrl = chosen;
-            chosen.registerCallback(btCb, new Handler(Looper.getMainLooper()));
+            if (btCb == null && android.os.Build.VERSION.SDK_INT >= 21) {
+                btCb = new MediaController.Callback() {
+                    @Override public void onMetadataChanged(MediaMetadata md) {
+                        btApply(md, btCtrl == null ? null : btCtrl.getPlaybackState());
+                    }
+
+                    @Override public void onPlaybackStateChanged(PlaybackState st) {
+                        btApply(btCtrl == null ? null : btCtrl.getMetadata(), st);
+                    }
+
+                    @Override public void onSessionDestroyed() { btSessionConnect(); }
+                };
+            }
+            if (btCb != null) chosen.registerCallback(btCb, new Handler(Looper.getMainLooper()));
             btApply(chosen.getMetadata(), chosen.getPlaybackState());
         });
     }
 
     void btSessionStop() {
         if (btCtrl != null) {
-            try { btCtrl.unregisterCallback(btCb); } catch (Exception ignored) { }
+            if (btCb != null) try { btCtrl.unregisterCallback(btCb); } catch (Exception ignored) { }
             btCtrl = null;
         }
     }
@@ -834,17 +859,7 @@ public class HomeActivity extends Activity {
         btWidget.session(t, a, playing, art);
     }
 
-    final MediaController.Callback btCb = new MediaController.Callback() {
-        @Override public void onMetadataChanged(MediaMetadata md) {
-            btApply(md, btCtrl == null ? null : btCtrl.getPlaybackState());
-        }
-
-        @Override public void onPlaybackStateChanged(PlaybackState st) {
-            btApply(btCtrl == null ? null : btCtrl.getMetadata(), st);
-        }
-
-        @Override public void onSessionDestroyed() { btSessionConnect(); }
-    };
+    MediaController.Callback btCb;
 
     boolean btWidgetActive() { return prefs != null && prefs.getBoolean("btWidget", false); }
     boolean isBtSlot(int idx) { return btWidgetActive() && idx == 1; } // use slot 1 as holder, will span
@@ -973,8 +988,8 @@ public class HomeActivity extends Activity {
     }
 
     void startLocation() {
-        if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+        if (!Compat.hasPerm(this, android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+            Compat.askPerms(this, new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                     android.Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
             return;
         }
@@ -1056,7 +1071,7 @@ public class HomeActivity extends Activity {
 
     /** Suhu CPU. API 24+ punya HardwarePropertiesManager; sysfs dipakai sebagai cadangan. */
     String readCpuTemp() {
-        try {
+        if (Compat.N) try {
             android.os.HardwarePropertiesManager hp = (android.os.HardwarePropertiesManager)
                     getSystemService(Context.HARDWARE_PROPERTIES_SERVICE);
             if (hp != null) {
@@ -1151,7 +1166,7 @@ public class HomeActivity extends Activity {
         long total = 0;
         try {
             android.os.StatFs dev = new android.os.StatFs("/dev");
-            total = dev.getTotalBytes() * 2; // tmpfs /dev = setengah RAM fisik
+            total = Compat.totalBytes(dev) * 2; // tmpfs /dev = setengah RAM fisik
         } catch (Exception ignored) { }
         if (total < 268435456L || total > 8589934592L) {
             long[] r = sysinfoRam();
@@ -1199,7 +1214,7 @@ public class HomeActivity extends Activity {
         float leftDp = portrait ? wDp - 48 : Math.max(260, Math.min(480, wDp * 0.34f));
         float panelH = portrait ? hDp * 0.42f : hDp;
         float gridW = portrait ? wDp - 48 : wDp - 48 - leftDp - 57;
-        cols = portrait || gridW < 600 ? 3 : 4;
+        cols = portrait || gridW < (Compat.L ? 600 : 560) ? 3 : 4;
         rows = (SLOTS + 1 + cols - 1) / cols;
         boolean shortPanel = panelH < 560; // tidak cukup tinggi untuk penggaris 24 jam
         // Jam sebesar mungkin: muat di lebar panel (sisakan tempat kecepatan) dan sebanding tinggi layar.
@@ -1221,7 +1236,7 @@ public class HomeActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         TextView tag = text(MaintenanceStore.getCustomLabel(this).toUpperCase(java.util.Locale.US), fMonoBold, 12, prefs.getInt("themeAccent", AMBER));
-        tag.setLetterSpacing(0.25f);
+        Compat.spacing(tag, 0.25f);
         tag.setOnClickListener(v -> startActivity(new Intent(this, MaintenanceActivity.class)));
         topTagView = tag;
         top.addView(tag, new LinearLayout.LayoutParams(WRAP, WRAP));
@@ -1298,7 +1313,7 @@ public class HomeActivity extends Activity {
         clockRow.setOrientation(LinearLayout.HORIZONTAL);
         clockRow.setGravity(Gravity.BOTTOM);
         clock = text("00:00", fHeavy, clockSp, TEXT);
-        clock.setLetterSpacing(-0.01f);
+        Compat.spacing(clock, -0.01f);
         clockRow.addView(clock);
         clockRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         if (speedGaugeEnabled) {
@@ -1313,7 +1328,7 @@ public class HomeActivity extends Activity {
             speed = text("--", fHeavy, clockSp * 0.43f, TEXT);
             speedBox.addView(speed);
             TextView unit = text("KM/H", fMono, 10, DIM);
-            unit.setLetterSpacing(0.25f);
+            Compat.spacing(unit, 0.25f);
             LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(WRAP, WRAP);
             ul.topMargin = px(4);
             ul.bottomMargin = px(10);
@@ -1378,17 +1393,17 @@ public class HomeActivity extends Activity {
         updateVolume();
 
         day = text("", fMonoBold, 18, accentColor);
-        day.setLetterSpacing(0.3f);
+        Compat.spacing(day, 0.3f);
         left.addView(day);
 
         date = text("", fMed, shortPanel ? 28 : 36, TEXT);
-        date.setLetterSpacing(0.03f);
+        Compat.spacing(date, 0.03f);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(WRAP, WRAP);
         dl.topMargin = px(6);
         left.addView(date, dl);
 
         hijri = text("", fMono, 13, DIM);
-        hijri.setLetterSpacing(0.2f);
+        Compat.spacing(hijri, 0.2f);
         hijri.setOnClickListener(v -> openSettings());
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(WRAP, WRAP);
         hl.topMargin = px(8);
@@ -1512,7 +1527,7 @@ public class HomeActivity extends Activity {
         drawerTitle = text("SEMUA APLIKASI", fHeavy, narrow ? 30 : 40, TEXT);
         head.addView(drawerTitle);
         drawerCount = text("", fMono, 13, accentColor);
-        drawerCount.setLetterSpacing(0.2f);
+        Compat.spacing(drawerCount, 0.2f);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(WRAP, WRAP);
         cl.leftMargin = px(20);
         head.addView(drawerCount, cl);
@@ -1634,7 +1649,7 @@ public class HomeActivity extends Activity {
 
             tagPaint.setTypeface(fMonoBold);
             tagPaint.setTextSize(sp(11));
-            tagPaint.setLetterSpacing(0.12f);
+            Compat.spacing(tagPaint, 0.12f);
             tagPaint.setFakeBoldText(true);
 
             title.setTypeface(fHeavy);
@@ -1646,7 +1661,7 @@ public class HomeActivity extends Activity {
             sub.setTypeface(fMonoBold);
             sub.setTextSize(sp(11));
             sub.setFakeBoldText(true);
-            sub.setLetterSpacing(0.08f);
+            Compat.spacing(sub, 0.08f);
             sub.setColor(DIM);
             sub.setTextAlign(Paint.Align.CENTER);
 
@@ -2167,7 +2182,7 @@ public class HomeActivity extends Activity {
             big.setTextAlign(Paint.Align.CENTER);
             unit.setTypeface(fMono);
             unit.setTextAlign(Paint.Align.CENTER);
-            unit.setLetterSpacing(0.2f);
+            Compat.spacing(unit, 0.2f);
         }
 
         void setKmh(int v, boolean hasFix) {
@@ -2259,10 +2274,10 @@ public class HomeActivity extends Activity {
             this.idx = idx;
             label.setTypeface(fBold);
             label.setTextSize(sp(30));
-            label.setLetterSpacing(0.04f);
+            Compat.spacing(label, 0.04f);
             small.setTypeface(fMono);
             small.setTextSize(sp(11));
-            small.setLetterSpacing(0.15f);
+            Compat.spacing(small, 0.15f);
             setClickable(true);
             setOnClickListener(v -> {
                 if (idx == SLOTS) { openDrawer(-1); return; }
@@ -2273,7 +2288,8 @@ public class HomeActivity extends Activity {
                 // Tekan lama: geser ke ubin lain = tukar posisi; lepas di tempat = pilih aplikasi.
                 setOnLongClickListener(v -> {
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                    v.startDragAndDrop(null, new View.DragShadowBuilder(v), idx, 0);
+                    if (Compat.N) v.startDragAndDrop(null, new View.DragShadowBuilder(v), idx, 0);
+                    else v.startDrag(null, new View.DragShadowBuilder(v), idx, 0);
                     dragging = true;
                     invalidate();
                     return true;
@@ -2396,7 +2412,7 @@ public class HomeActivity extends Activity {
             this.accent = accent;
             p.setTypeface(fMonoBold);
             p.setTextSize(sp(13));
-            p.setLetterSpacing(0.2f);
+            Compat.spacing(p, 0.2f);
             p.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
         }
@@ -2427,7 +2443,7 @@ public class HomeActivity extends Activity {
         Cell() {
             label.setTypeface(fBold);
             label.setTextSize(sp(20));
-            label.setLetterSpacing(0.04f);
+            Compat.spacing(label, 0.04f);
             label.setTextAlign(Paint.Align.CENTER);
         }
 
@@ -2469,7 +2485,7 @@ public class HomeActivity extends Activity {
             super(HomeActivity.this);
             num.setTypeface(fMono);
             num.setTextSize(sp(10));
-            num.setLetterSpacing(0.1f);
+            Compat.spacing(num, 0.1f);
         }
 
         @Override protected void onDraw(Canvas c) {
@@ -2554,13 +2570,13 @@ public class HomeActivity extends Activity {
             super(HomeActivity.this);
             name.setTypeface(fMono);
             name.setTextSize(sp(10));
-            name.setLetterSpacing(0.15f);
+            Compat.spacing(name, 0.15f);
             time.setTypeface(fBold);
             time.setTextSize(sp(30));
-            time.setLetterSpacing(0.02f);
+            Compat.spacing(time, 0.02f);
             info.setTypeface(fMono);
             info.setTextSize(sp(11));
-            info.setLetterSpacing(0.12f);
+            Compat.spacing(info, 0.12f);
             rule.setColor(LINE);
         }
 

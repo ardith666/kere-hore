@@ -17,7 +17,6 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Teks Al-Qur'an offline (sumber: equran.id — mushaf standar Kemenag, transliterasi & terjemahan Kemenag).
@@ -63,7 +62,7 @@ final class QuranData {
         String[] ar = new String[AYAH_TOTAL], la = new String[AYAH_TOTAL], id = new String[AYAH_TOTAL];
         int k = 0;
         try (BufferedReader r = new BufferedReader(
-                new InputStreamReader(openText(c), StandardCharsets.UTF_8), 1 << 16)) {
+                new InputStreamReader(openText(c), Compat.UTF8), 1 << 16)) {
             String line;
             while ((line = r.readLine()) != null) {
                 String[] f = line.split("\t", -1);
@@ -121,7 +120,7 @@ final class QuranData {
      */
     static void download(Context c, Progress p) throws Exception {
         File dst = textFile(c), tmp = new File(dst.getPath() + ".part");
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), Compat.UTF8)) {
             for (int n = 1; n <= SURAH_COUNT; n++) {
                 JSONObject d = new JSONObject(fetch(API + n)).getJSONObject("data");
                 JSONArray ayat = d.getJSONArray("ayat");
@@ -152,7 +151,7 @@ final class QuranData {
                 byte[] buf = new byte[16384];
                 for (int k; (k = in.read(buf)) > 0; ) out.write(buf, 0, k);
             }
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            return new String(out.toByteArray(), Compat.UTF8);
         } finally {
             c.disconnect();
         }

@@ -6,8 +6,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION_NAME=${VERSION_NAME:-1.3.1}
-VERSION_CODE=${VERSION_CODE:-5}
+VERSION_NAME=${VERSION_NAME:-2.7}
+VERSION_CODE=${VERSION_CODE:-27}
+# MIN_SDK=17 ./build.sh → APK untuk headunit lama (Android 4.2.2, mis. AC8317). Default 24 (Android 7+).
+MIN_SDK=${MIN_SDK:-24}
 
 SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 BT=$SDK/build-tools/36.0.0
@@ -31,12 +33,12 @@ DEBUG_FLAG=""; [ "$MODE" != "release" ] && DEBUG_FLAG="--debug-mode"
 # tanpa menghapus KlikDash yang terpasang).
 [ -n "${PKG:-}" ] && DEBUG_FLAG="$DEBUG_FLAG --rename-manifest-package $PKG"
 "$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml -A build/assets -0 ttf $DEBUG_FLAG \
-    --min-sdk-version 24 --target-sdk-version 29 --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
+    --min-sdk-version "$MIN_SDK" --target-sdk-version 29 --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
     --java build/gen build/res.zip
 
 javac --release 8 -encoding UTF-8 -classpath "$JAR" \
     -d build/classes $(find src build/gen -name '*.java')
-"$BT/d8" --release --min-api 24 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
+"$BT/d8" --release --min-api "$MIN_SDK" --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 
 cp build/base.apk build/unaligned.apk
 (cd build/dex && zip -q ../unaligned.apk classes.dex)

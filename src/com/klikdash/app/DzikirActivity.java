@@ -26,7 +26,6 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -54,7 +53,7 @@ public class DzikirActivity extends Activity {
     static final String PAGI = "pagi", PETANG = "petang";
 
     static final class Item {
-        String title, arabic, latin, meaning, note;
+        String title, arabic, latin, meaning, note, audio;
         int count;
     }
 
@@ -72,7 +71,7 @@ public class DzikirActivity extends Activity {
     ItemAdapter adapter;
     TextView step, arab, latin, meaning, note, title;
     ScrollView scroll;
-    Chip cPagi, cPetang;
+    Chip cPagi, cPetang, cPlay, cDlOne, cDlAll;
     Counter counter;
 
     @Override protected void onCreate(Bundle b) {
@@ -100,7 +99,7 @@ public class DzikirActivity extends Activity {
 
     /** Pagi sebelum Ashar, petang sejak Ashar (lokasi dari pengaturan home; tanpa lokasi: Jakarta). */
     static String currentPeriod(android.content.Context c) {
-        SharedPreferences hp = c.createDeviceProtectedStorageContext().getSharedPreferences("klikdash", MODE_PRIVATE);
+        SharedPreferences hp = Compat.prefs(c, "klikdash");
         double lat = -6.2088, lon = 106.8456;
         try {
             String la = hp.getString("lat", null), lo = hp.getString("lon", null);
@@ -124,6 +123,7 @@ public class DzikirActivity extends Activity {
             it.title = o.optString("title", it.latin);
             it.meaning = o.optString("meaning");
             it.note = o.isNull("note") ? null : o.optString("note");
+            it.audio = o.optString("audio");
             it.count = Math.max(1, o.optInt("count", 1));
             items.add(it);
         }
@@ -186,6 +186,72 @@ public class DzikirActivity extends Activity {
         adapter.notifyDataSetChanged();
         int first = list.getFirstVisiblePosition(), last = list.getLastVisiblePosition();
         if (cur < first || cur > last) list.setSelectionFromTop(cur, px(8));
+        syncAudioUi();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        DzikirService.onChange = this::syncAudioUi;
+        syncAudioUi();
+    }
+
+    @Override protected void onPause() {
+        if (DzikirService.onChange != null) DzikirService.onChange = null;
+        super.onPause();
+    }
+
+    void togglePlay() {
+        if (items.isEmpty()) return;
+        Item it = items.get(cur);
+        if (period.equals(DzikirService.curPeriod) && cur == DzikirService.curIdx && DzikirService.playing) {
+            DzikirService.toggle(this);
+        } else {
+            DzikirService.play(this, period, cur, it.title, it.audio);
+        }
+    }
+
+    void downloadCurrent() {
+        if (items.isEmpty()) return;
+        Item it = items.get(cur);
+        if (!DzikirService.isDownloaded(this, period, cur)) {
+            DzikirService.downloadOne(this, period, cur, it.title, it.audio);
+        }
+    }
+
+    void downloadAllAudio() {
+        java.util.List<String> ps = new ArrayList<>();
+        java.util.List<Integer> idxs = new ArrayList<>();
+        java.util.List<String> urls = new ArrayList<>();
+        for (String p : new String[]{PAGI, PETANG}) {
+            JSONArray arr = data.optJSONArray(p);
+            for (int i = 0; arr != null && i < arr.length(); i++) {
+                String u = arr.optJSONObject(i).optString("audio");
+                if (u != null && !u.isEmpty()) { ps.add(p); idxs.add(i); urls.add(u); }
+            }
+        }
+        if (ps.isEmpty()) return;
+        int[] idxArr = new int[idxs.size()];
+        for (int i = 0; i < idxs.size(); i++) idxArr[i] = idxs.get(i);
+        DzikirService.downloadAll(this, ps.toArray(new String[0]), idxArr, urls.toArray(new String[0]));
+    }
+
+    void syncAudioUi() {
+        if (cPlay == null || items.isEmpty()) return;
+        boolean isThisPlaying = DzikirService.playing && period.equals(DzikirService.curPeriod) && cur == DzikirService.curIdx;
+        cPlay.setLabel(isThisPlaying ? "JEDA" : "PUTAR");
+        cPlay.setOn(isThisPlaying);
+        boolean hasOne = DzikirService.isDownloaded(this, period, cur);
+        cDlOne.setLabel(hasOne ? "✓ OFFLINE" : "UNDUH");
+        cDlOne.setOn(hasOne);
+        if (DzikirService.dlTotal > 0) {
+            cDlAll.setLabel("UNDUH " + DzikirService.dlDone + "/" + DzikirService.dlTotal);
+            cDlAll.setOn(true);
+        } else {
+            int have = DzikirService.downloadedCount(this, period, items.size());
+            boolean all = have >= items.size();
+            cDlAll.setLabel(all ? "✓ SEMUA" : "UNDUH SEMUA (" + have + "/" + items.size() + ")");
+            cDlAll.setOn(all);
+        }
     }
 
     /** Ketuk = satu hitungan; begitu jumlahnya terpenuhi, pindah ke bacaan berikutnya yang belum selesai. */
@@ -265,6 +331,21 @@ public class DzikirActivity extends Activity {
         c2.leftMargin = px(10);
         chips.addView(cPetang, c2);
         head.addView(chips);
+        LinearLayout audioChips = new LinearLayout(this);
+        audioChips.setOrientation(LinearLayout.HORIZONTAL);
+        cPlay = new Chip("PUTAR", this::togglePlay);
+        cDlOne = new Chip("UNDUH", this::downloadCurrent);
+        cDlAll = new Chip("UNDUH SEMUA", this::downloadAllAudio);
+        LinearLayout.LayoutParams ac1 = new LinearLayout.LayoutParams(0, px(40), 1f);
+        ac1.topMargin = px(8);
+        audioChips.addView(cPlay, ac1);
+        LinearLayout.LayoutParams ac2 = new LinearLayout.LayoutParams(0, px(40), 1f);
+        ac2.topMargin = px(8); ac2.leftMargin = px(8);
+        audioChips.addView(cDlOne, ac2);
+        LinearLayout.LayoutParams ac3 = new LinearLayout.LayoutParams(0, px(40), 1.4f);
+        ac3.topMargin = px(8); ac3.leftMargin = px(8);
+        audioChips.addView(cDlAll, ac3);
+        head.addView(audioChips);
         left.addView(head);
         left.addView(rule(), new LinearLayout.LayoutParams(MATCH, px(1)));
         list = new ListView(this);
@@ -291,7 +372,7 @@ public class DzikirActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(px(28), px(20), px(28), px(20));
         step = text("", fMonoBold, 11, AMBER);
-        step.setLetterSpacing(0.2f);
+        Compat.spacing(step, 0.2f);
         body.addView(step);
         arab = new TextView(this);
         arab.setTypeface(fArab);
@@ -308,7 +389,7 @@ public class DzikirActivity extends Activity {
         meaning = serif(17, TRANSLATION);
         body.addView(meaning, margin(10));
         note = text("", fMono, 11, DIM);
-        note.setLetterSpacing(0.15f);
+        Compat.spacing(note, 0.15f);
         body.addView(note, margin(10));
         scroll.addView(body);
         right.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1f));
@@ -339,7 +420,7 @@ public class DzikirActivity extends Activity {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             for (int k; (k = in.read(buf)) > 0; ) out.write(buf, 0, k);
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            return new String(out.toByteArray(), Compat.UTF8);
         }
     }
 
@@ -380,7 +461,7 @@ public class DzikirActivity extends Activity {
     // ---------------------------------------------------------------- views
 
     class Chip extends View {
-        final String label;
+        String label;
         boolean on, down;
         final Paint fill = new Paint(), stroke = new Paint(Paint.ANTI_ALIAS_FLAG), p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -393,13 +474,14 @@ public class DzikirActivity extends Activity {
             stroke.setColor(LINE);
             p.setTypeface(fMonoBold);
             p.setTextSize(sp(12));
-            p.setLetterSpacing(0.2f);
+            Compat.spacing(p, 0.2f);
             p.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
             setOnClickListener(v -> click.run());
         }
 
         void setOn(boolean v) { on = v; invalidate(); }
+        void setLabel(String s) { if (!s.equals(label)) { label = s; setContentDescription(s); invalidate(); } }
 
         /** Lebar mengikuti teks bila tidak ditentukan pasti (WRAP), supaya muat di layar sempit. */
         @Override protected void onMeasure(int wSpec, int hSpec) {
@@ -440,7 +522,7 @@ public class DzikirActivity extends Activity {
             big.setTextAlign(Paint.Align.CENTER);
             small.setTypeface(fMonoBold);
             small.setTextSize(sp(10));
-            small.setLetterSpacing(0.25f);
+            Compat.spacing(small, 0.25f);
             small.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
             setOnClickListener(v -> count());
@@ -485,10 +567,10 @@ public class DzikirActivity extends Activity {
             num.setTextSize(sp(11));
             name.setTypeface(fBold);
             name.setTextSize(sp(19));
-            name.setLetterSpacing(0.02f);
+            Compat.spacing(name, 0.02f);
             meta.setTypeface(fMono);
             meta.setTextSize(sp(9));
-            meta.setLetterSpacing(0.15f);
+            Compat.spacing(meta, 0.15f);
             setLayoutParams(new AbsListView.LayoutParams(MATCH, px(66)));
         }
 

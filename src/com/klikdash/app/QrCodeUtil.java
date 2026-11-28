@@ -2,14 +2,13 @@ package com.klikdash.app;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import java.nio.charset.StandardCharsets;
 
 /** Minimal pure-Java QR Code generator (Byte mode, ECC-L, Versions 1..4) -> Bitmap. */
 public final class QrCodeUtil {
     private QrCodeUtil() {}
 
     public static Bitmap encodeToBitmap(String text, int sizePx) {
-        byte[] data = text.getBytes(StandardCharsets.UTF_8);
+        byte[] data = text.getBytes(Compat.UTF8);
         int ver = 1;
         int[] cap = {0, 17, 32, 53, 78};
         while (ver <= 4 && data.length > cap[ver]) ver++;

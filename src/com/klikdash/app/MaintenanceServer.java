@@ -10,7 +10,6 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,7 +58,7 @@ public final class MaintenanceServer {
 
     private void handleClient(Socket s) {
         try (Socket sock = s;
-             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8));
+             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream(), Compat.UTF8));
              OutputStream out = sock.getOutputStream()) {
             String line = in.readLine();
             if (line == null) return;
@@ -76,13 +75,13 @@ public final class MaintenanceServer {
             }
 
             if ("GET".equals(method) && "/api/data".equals(path)) {
-                byte[] body = MaintenanceStore.load(ctx).toString().getBytes(StandardCharsets.UTF_8);
+                byte[] body = MaintenanceStore.load(ctx).toString().getBytes(Compat.UTF8);
                 writeResponse(out, "200 OK", "application/json; charset=utf-8", body);
             } else if ("GET".equals(method) && "/api/trips".equals(path)) {
                 JSONObject res = new JSONObject();
                 res.put("sizeText", TripLogger.getStorageSizeText(ctx));
                 res.put("trips", TripLogger.load(ctx));
-                byte[] body = res.toString().getBytes(StandardCharsets.UTF_8);
+                byte[] body = res.toString().getBytes(Compat.UTF8);
                 writeResponse(out, "200 OK", "application/json; charset=utf-8", body);
             } else if ("POST".equals(method) && path.startsWith("/api/trips/clear")) {
                 int q = path.indexOf("tripId=");
@@ -94,7 +93,7 @@ public final class MaintenanceServer {
                 } else {
                     TripLogger.clear(ctx);
                 }
-                writeResponse(out, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}".getBytes(StandardCharsets.UTF_8));
+                writeResponse(out, "200 OK", "application/json; charset=utf-8", "{\"ok\":true}".getBytes(Compat.UTF8));
             } else if ("POST".equals(method) && "/api/data".equals(path)) {
                 char[] buf = new char[contentLength];
                 int read = 0;
@@ -106,10 +105,10 @@ public final class MaintenanceServer {
                 JSONObject obj = new JSONObject(new String(buf, 0, read));
                 MaintenanceStore.save(ctx, obj);
                 if (onDataChanged != null) onDataChanged.run();
-                byte[] ok = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                byte[] ok = "{\"ok\":true}".getBytes(Compat.UTF8);
                 writeResponse(out, "200 OK", "application/json; charset=utf-8", ok);
             } else {
-                byte[] html = buildHtml().getBytes(StandardCharsets.UTF_8);
+                byte[] html = buildHtml().getBytes(Compat.UTF8);
                 writeResponse(out, "200 OK", "text/html; charset=utf-8", html);
             }
         } catch (Throwable ignored) {}
@@ -121,7 +120,7 @@ public final class MaintenanceServer {
             + "Content-Length: " + body.length + "\r\n"
             + "Access-Control-Allow-Origin: *\r\n"
             + "Connection: close\r\n\r\n";
-        out.write(headers.getBytes(StandardCharsets.UTF_8));
+        out.write(headers.getBytes(Compat.UTF8));
         out.write(body);
         out.flush();
     }

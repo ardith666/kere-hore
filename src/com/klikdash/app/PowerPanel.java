@@ -97,7 +97,7 @@ final class PowerPanel {
         list.setOnItemClickListener((p, v, pos, id) -> toggle(items.get(pos)));
         body.addView(list, MATCH, MATCH);
         message = a.text("", a.fMonoBold, 14, AMBER);
-        message.setLetterSpacing(0.25f);
+        Compat.spacing(message, 0.25f);
         message.setGravity(Gravity.CENTER);
         message.setSingleLine(false);
         message.setBackgroundColor(BG);
@@ -155,7 +155,7 @@ final class PowerPanel {
                 }
             }
             // Yang sedang jalan di latar dan belum dibatasi paling atas, lalu urut nama.
-            found.sort((x, y) -> {
+            java.util.Collections.sort(found, (x, y) -> {
                 int a = (x.running && !x.restricted) ? 0 : 1, c = (y.running && !y.restricted) ? 0 : 1;
                 return a != c ? a - c : x.label.compareToIgnoreCase(y.label);
             });
@@ -226,13 +226,13 @@ final class PowerPanel {
             super(a);
             name.setTypeface(a.fBold);
             name.setTextSize(a.sp(24));
-            name.setLetterSpacing(0.03f);
+            Compat.spacing(name, 0.03f);
             status.setTypeface(a.fMono);
             status.setTextSize(a.sp(10));
-            status.setLetterSpacing(0.15f);
+            Compat.spacing(status, 0.15f);
             sw.setTypeface(a.fMonoBold);
             sw.setTextSize(a.sp(12));
-            sw.setLetterSpacing(0.2f);
+            Compat.spacing(sw, 0.2f);
             sw.setTextAlign(Paint.Align.CENTER);
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeWidth(a.px(1));

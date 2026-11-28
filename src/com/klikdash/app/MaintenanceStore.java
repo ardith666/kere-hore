@@ -7,7 +7,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.nio.charset.StandardCharsets;
 
 public final class MaintenanceStore {
     private static final String FILE_NAME = "maintenance.json";
@@ -23,7 +22,7 @@ public final class MaintenanceStore {
                 byte[] buf = new byte[4096];
                 int n;
                 while ((n = fis.read(buf)) > 0) bos.write(buf, 0, n);
-                JSONObject obj = new JSONObject(new String(bos.toByteArray(), StandardCharsets.UTF_8));
+                JSONObject obj = new JSONObject(new String(bos.toByteArray(), Compat.UTF8));
                 if (!obj.has("customLabel")) obj.put("customLabel", DEFAULT_LABEL);
                 if (!obj.has("widgetEnabled")) obj.put("widgetEnabled", true);
                 if (!obj.has("autoSyncKm")) obj.put("autoSyncKm", true);
@@ -53,7 +52,7 @@ public final class MaintenanceStore {
     public static synchronized boolean save(Context ctx, JSONObject data) {
         File f = new File(ctx.getFilesDir(), FILE_NAME);
         try (FileOutputStream fos = new FileOutputStream(f)) {
-            fos.write(data.toString(2).getBytes(StandardCharsets.UTF_8));
+            fos.write(data.toString(2).getBytes(Compat.UTF8));
             return true;
         } catch (Throwable t) {
             return false;
@@ -112,7 +111,7 @@ public final class MaintenanceStore {
         java.util.Collections.sort(list, (a, b) -> {
             int ra = effectiveTargetKm(a) - cur;
             int rb = effectiveTargetKm(b) - cur;
-            return Integer.compare(ra, rb);
+            return ra < rb ? -1 : (ra == rb ? 0 : 1);
         });
         return list.size() > maxCount ? list.subList(0, maxCount) : list;
     }

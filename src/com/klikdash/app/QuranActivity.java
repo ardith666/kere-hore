@@ -97,7 +97,7 @@ public class QuranActivity extends Activity {
         overlay.setBackgroundColor(BG);
         overlay.setClickable(true);
         loading = text("", fMonoBold, 14, AMBER);
-        loading.setLetterSpacing(0.3f);
+        Compat.spacing(loading, 0.3f);
         overlay.addView(loading, new LinearLayout.LayoutParams(WRAP, WRAP));
         loadSub = text("", fSerif, 17, TRANSLATION);
         loadSub.setSingleLine(false);
@@ -220,7 +220,7 @@ public class QuranActivity extends Activity {
         head.setPadding(px(24), px(20), px(24), px(16));
         head.addView(text("AL-QUR'AN", fHeavy, 34, TEXT));
         TextView sub = text("114 SURAH  ·  OFFLINE", fMono, 10, AMBER);
-        sub.setLetterSpacing(0.25f);
+        Compat.spacing(sub, 0.25f);
         sub.setPadding(0, px(6), 0, 0);
         head.addView(sub);
         left.addView(head);
@@ -276,13 +276,13 @@ public class QuranActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         hNo = text("", fMono, 10, AMBER);
-        hNo.setLetterSpacing(0.25f);
+        Compat.spacing(hNo, 0.25f);
         titles.addView(hNo);
         hTitle = text("", fHeavy, 34, TEXT);
         hTitle.setPadding(0, px(4), 0, px(4));
         titles.addView(hTitle);
         hMeta = text("", fMono, 10, DIM);
-        hMeta.setLetterSpacing(0.15f);
+        Compat.spacing(hMeta, 0.15f);
         titles.addView(hMeta);
         hdr.addView(titles, new LinearLayout.LayoutParams(0, WRAP, 1f));
         hArab = text("", fArab, 34, TEXT);
@@ -349,7 +349,7 @@ public class QuranActivity extends Activity {
         npTitle = text("", fBold, 24, TEXT);
         np.addView(npTitle);
         npSub = text("", fMono, 10, DIM);
-        npSub.setLetterSpacing(0.15f);
+        Compat.spacing(npSub, 0.15f);
         npSub.setPadding(0, px(6), 0, 0);
         np.addView(npSub);
         bar.addView(np, new LinearLayout.LayoutParams(0, WRAP, 1f));
@@ -524,13 +524,13 @@ public class QuranActivity extends Activity {
             super(QuranActivity.this);
             num.setTypeface(fMono);
             num.setTextSize(sp(11));
-            num.setLetterSpacing(0.1f);
+            Compat.spacing(num, 0.1f);
             name.setTypeface(fBold);
             name.setTextSize(sp(22));
-            name.setLetterSpacing(0.03f);
+            Compat.spacing(name, 0.03f);
             meta.setTypeface(fMono);
             meta.setTextSize(sp(9));
-            meta.setLetterSpacing(0.12f);
+            Compat.spacing(meta, 0.12f);
             arab.setTypeface(fArab);
             arab.setTextSize(sp(22));
             arab.setTextAlign(Paint.Align.RIGHT);
@@ -606,10 +606,10 @@ public class QuranActivity extends Activity {
             LinearLayout top = new LinearLayout(QuranActivity.this);
             top.setOrientation(HORIZONTAL);
             num = text("", fMonoBold, 11, AMBER);
-            num.setLetterSpacing(0.15f);
+            Compat.spacing(num, 0.15f);
             top.addView(num, new LayoutParams(0, WRAP, 1f));
             live = text("▶ DIBACA", fMonoBold, 10, AMBER);
-            live.setLetterSpacing(0.2f);
+            Compat.spacing(live, 0.2f);
             top.addView(live);
             addView(top);
 
@@ -705,7 +705,7 @@ public class QuranActivity extends Activity {
             stroke.setStrokeWidth(px(1));
             p.setTypeface(fMonoBold);
             p.setTextSize(sp(11));
-            p.setLetterSpacing(0.2f);
+            Compat.spacing(p, 0.2f);
             p.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
             setOnClickListener(v -> click.run());

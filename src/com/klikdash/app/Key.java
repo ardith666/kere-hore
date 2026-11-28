@@ -31,7 +31,7 @@ final class Key extends View {
         stroke.setColor(LINE);
         p.setTypeface(font);
         p.setTextSize(13 * c.getResources().getDisplayMetrics().scaledDensity);
-        p.setLetterSpacing(0.2f);
+        Compat.spacing(p, 0.2f);
         p.setTextAlign(Paint.Align.CENTER);
         setClickable(true);
         if (click != null) setOnClickListener(v -> click.run());

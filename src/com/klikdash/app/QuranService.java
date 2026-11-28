@@ -180,27 +180,31 @@ public class QuranService extends Service
     final ExecutorService downloader = Executors.newSingleThreadExecutor();
     final Set<Integer> queued = new HashSet<>();
     File waitingFor;
-    final AudioAttributes attrs = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build();
+    /** AudioAttributes baru ada di API 21; di 4.2.2 pakai setAudioStreamType. */
+    AudioAttributes attrs;
 
     @Override public void onCreate() {
         super.onCreate();
         loadState(this);
         am = (AudioManager) getSystemService(AUDIO_SERVICE);
         nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Compat.L) attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
         focus = new Compat.Focus(this, AudioManager.AUDIOFOCUS_GAIN, attrs, this);
 
-        session = new MediaSession(this, "klikdash-quran");
-        session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { resume(); }
-            @Override public void onPause() { userPause(); }
-            @Override public void onStop() { userPause(); }
-            @Override public void onSkipToNext() { step(1); }
-            @Override public void onSkipToPrevious() { step(-1); }
-        });
-        session.setActive(true);
+        if (Compat.L) {
+            session = new MediaSession(this, "klikdash-quran");
+            session.setCallback(new MediaSession.Callback() {
+                @Override public void onPlay() { resume(); }
+                @Override public void onPause() { userPause(); }
+                @Override public void onStop() { userPause(); }
+                @Override public void onSkipToNext() { step(1); }
+                @Override public void onSkipToPrevious() { step(-1); }
+            });
+            session.setActive(true);
+        }
         active = true;
 
         // Nama surah untuk notifikasi; teks dimuat di latar.
@@ -243,7 +247,7 @@ public class QuranService extends Service
         downloader.shutdownNow();
         release();
         focus.abandon();
-        session.release();
+        if (session != null) session.release();
         playing = false;
         active = false;
         notifyListeners();
@@ -287,7 +291,8 @@ public class QuranService extends Service
         buffering = false;
         try {
             player = new MediaPlayer();
-            player.setAudioAttributes(attrs);
+            if (Compat.L) player.setAudioAttributes(attrs);
+            else player.setAudioStreamType(AudioManager.STREAM_MUSIC);
             player.setDataSource(f.getPath());
             player.setOnCompletionListener(this);
             player.prepare();
@@ -472,17 +477,19 @@ public class QuranService extends Service
     }
 
     void publish() {
-        long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
-                | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP;
-        session.setPlaybackState(new PlaybackState.Builder()
-                .setActions(actions)
-                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0, 1f)
-                .build());
-        session.setMetadata(new MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, title())
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, RECITER)
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Al-Qur'an")
-                .build());
+        if (session != null) {
+            long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+                    | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP;
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(actions)
+                    .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0, 1f)
+                    .build());
+            session.setMetadata(new MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, title())
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, RECITER)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, "Al-Qur'an")
+                    .build());
+        }
         nm.notify(1, notification());
         if (!playing) stopForeground(false);
         notifyListeners();
@@ -491,20 +498,22 @@ public class QuranService extends Service
     Notification notification() {
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, QuranActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0);
-        return Compat.notification(this, "quran", "Murattal")
+        Notification.Builder b = Compat.notification(this, "quran", "Murattal")
                 .setSmallIcon(R.drawable.ic_quran)
                 .setContentTitle(title())
                 .setContentText(status())
                 .setContentIntent(open)
                 .setOngoing(playing)
-                .setShowWhen(false)
-                .addAction(new Notification.Action.Builder(null, "Sebelumnya", pi(ACTION_PREV, 1)).build())
-                .addAction(new Notification.Action.Builder(null, playing ? "Jeda" : "Putar", pi(ACTION_TOGGLE, 2)).build())
-                .addAction(new Notification.Action.Builder(null, "Berikutnya", pi(ACTION_NEXT, 3)).build())
-                .setStyle(new Notification.MediaStyle()
-                        .setMediaSession(session.getSessionToken())
-                        .setShowActionsInCompactView(0, 1, 2))
-                .build();
+                .setShowWhen(false);
+        if (Compat.L && session != null) {
+            b.addAction(new Notification.Action.Builder(null, "Sebelumnya", pi(ACTION_PREV, 1)).build())
+                    .addAction(new Notification.Action.Builder(null, playing ? "Jeda" : "Putar", pi(ACTION_TOGGLE, 2)).build())
+                    .addAction(new Notification.Action.Builder(null, "Berikutnya", pi(ACTION_NEXT, 3)).build())
+                    .setStyle(new Notification.MediaStyle()
+                            .setMediaSession(session.getSessionToken())
+                            .setShowActionsInCompactView(0, 1, 2));
+        }
+        return b.build();
     }
 
     PendingIntent pi(String action, int code) {

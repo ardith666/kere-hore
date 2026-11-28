@@ -235,7 +235,7 @@ final class AiTools {
     }
 
     static double[] location(Activity a) {
-        SharedPreferences hp = a.createDeviceProtectedStorageContext().getSharedPreferences("klikdash", Activity.MODE_PRIVATE);
+        SharedPreferences hp = Compat.prefs(a, "klikdash");
         try {
             return new double[]{Double.parseDouble(hp.getString("lat", "-6.2088")), Double.parseDouble(hp.getString("lon", "106.8456"))};
         } catch (NumberFormatException e) {
@@ -244,7 +244,7 @@ final class AiTools {
     }
 
     static String city(Activity a) {
-        return a.createDeviceProtectedStorageContext().getSharedPreferences("klikdash", Activity.MODE_PRIVATE)
+        return Compat.prefs(a, "klikdash")
                 .getString("city", "lokasi GPS");
     }
 

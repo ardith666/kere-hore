@@ -78,7 +78,7 @@ public class AskActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(text("TANYA", fHeavy, wDp < 700 ? 30 : 40, TEXT));
         who = text("", fMono, 12, DIM);
-        who.setLetterSpacing(0.2f);
+        Compat.spacing(who, 0.2f);
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, WRAP, 1f);
         wl.leftMargin = px(20);
         head.addView(who, wl);
@@ -101,7 +101,7 @@ public class AskActivity extends Activity {
 
         int textW = Math.min(px(900), getResources().getDisplayMetrics().widthPixels - px(48));
         status = text("", fMonoBold, 14, AMBER);
-        status.setLetterSpacing(0.25f);
+        Compat.spacing(status, 0.25f);
         status.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(textW, WRAP);
         sl.topMargin = px(20);
@@ -364,7 +364,7 @@ public class AskActivity extends Activity {
             ring.setStrokeWidth(px(3));
             p.setTypeface(fMonoBold);
             p.setTextSize(13 * sp);
-            p.setLetterSpacing(0.25f);
+            Compat.spacing(p, 0.25f);
             p.setTextAlign(Paint.Align.CENTER);
         }
 

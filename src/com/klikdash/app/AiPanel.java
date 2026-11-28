@@ -372,7 +372,7 @@ final class AiPanel {
                 c.setRequestProperty("Content-Type", "application/json");
                 try (java.io.OutputStream o = c.getOutputStream()) {
                     o.write(new org.json.JSONObject().put("new_name", name + " (KlikDash)").toString()
-                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                            .getBytes(Compat.UTF8));
                 }
                 int code = c.getResponseCode();
                 String txt = AiClient.read(code >= 400 ? c.getErrorStream() : c.getInputStream());

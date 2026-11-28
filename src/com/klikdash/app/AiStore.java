@@ -9,7 +9,6 @@ import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
@@ -140,6 +139,7 @@ final class AiStore {
     private static final String ALIAS = "klikdash-ai";
 
     private static SecretKey key() throws Exception {
+        if (!Compat.M) throw new IllegalStateException("AndroidKeyStore AES-GCM butuh Android 6+");
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         if (ks.containsAlias(ALIAS)) return ((KeyStore.SecretKeyEntry) ks.getEntry(ALIAS, null)).getSecretKey();
@@ -157,7 +157,7 @@ final class AiStore {
         try {
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, key());
-            byte[] iv = c.getIV(), ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+            byte[] iv = c.getIV(), ct = c.doFinal(plain.getBytes(Compat.UTF8));
             byte[] all = new byte[iv.length + ct.length];
             System.arraycopy(iv, 0, all, 0, iv.length);
             System.arraycopy(ct, 0, all, iv.length, ct.length);
@@ -173,7 +173,7 @@ final class AiStore {
             byte[] all = Base64.decode(stored.substring(3), Base64.NO_WRAP);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, all, 0, 12));
-            return new String(c.doFinal(all, 12, all.length - 12), StandardCharsets.UTF_8);
+            return new String(c.doFinal(all, 12, all.length - 12), Compat.UTF8);
         } catch (Exception e) {
             return "";
         }
